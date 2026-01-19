@@ -446,6 +446,8 @@
         <div class="tabs">
           <button type="button" class="tab active" data-tab="checks">QA Checks</button>
           <button type="button" class="tab" data-tab="design">Design Specs</button>
+          <button type="button" class="tab" data-tab="figma">Figma Import</button>
+          <button type="button" class="tab" data-tab="upload">Upload File</button>
           <button type="button" class="tab" data-tab="options">Options</button>
         </div>
 
@@ -525,6 +527,87 @@
               <div class="form-group">
                 <input type="number" id="baseSpacing" placeholder="Base Spacing Unit (px)" value="8">
               </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="figma-tab" class="tab-content">
+          <div class="spec-group">
+            <h4>🎨 Import from Figma</h4>
+            <p style="margin-bottom: 15px; color: var(--text-light);">
+              Connect to Figma to automatically extract colors, typography, and component specs from your design file.
+            </p>
+            
+            <div class="form-group">
+              <label>Figma File URL</label>
+              <input type="url" id="figmaUrl" placeholder="https://www.figma.com/file/XXXXX/Your-Design">
+              <small style="color: var(--text-light);">Copy the URL from your Figma file</small>
+            </div>
+            
+            <div class="form-group">
+              <label>Figma Access Token</label>
+              <input type="password" id="figmaToken" placeholder="Your Figma personal access token">
+              <small style="color: var(--text-light);">
+                Get your token from <a href="https://www.figma.com/developers/api#access-tokens" target="_blank">Figma Developers</a>
+              </small>
+            </div>
+            
+            <button type="button" class="btn btn-primary" id="importFigmaBtn" style="margin-top: 10px;">
+              <span>📥</span> Import from Figma
+            </button>
+            
+            <div id="figmaStatus" style="margin-top: 15px; display: none;"></div>
+          </div>
+        </div>
+
+        <div id="upload-tab" class="tab-content">
+          <div class="spec-group">
+            <h4>📁 Upload Design Spec File</h4>
+            <p style="margin-bottom: 15px; color: var(--text-light);">
+              Upload a JSON design specification file exported from XD, Figma, or created manually.
+            </p>
+            
+            <div class="upload-area" id="uploadArea" style="
+              border: 2px dashed var(--border);
+              border-radius: 10px;
+              padding: 40px;
+              text-align: center;
+              cursor: pointer;
+              transition: all 0.2s;
+            ">
+              <div style="font-size: 3rem; margin-bottom: 10px;">📄</div>
+              <p style="font-weight: 600;">Drop your design spec file here</p>
+              <p style="color: var(--text-light); font-size: 0.9rem;">or click to browse</p>
+              <p style="color: var(--text-light); font-size: 0.8rem; margin-top: 10px;">Supports: JSON files</p>
+              <input type="file" id="designFileInput" accept=".json" style="display: none;">
+            </div>
+            
+            <div id="uploadStatus" style="margin-top: 15px; display: none;"></div>
+            
+            <div style="margin-top: 20px; padding: 15px; background: var(--bg); border-radius: 8px;">
+              <h5 style="margin-bottom: 10px;">💡 How to export from design tools:</h5>
+              <details style="margin-bottom: 10px;">
+                <summary style="cursor: pointer; font-weight: 500;">Adobe XD</summary>
+                <ol style="margin: 10px 0 0 20px; color: var(--text-light); font-size: 0.9rem;">
+                  <li>Use a plugin like "Design Tokens" or "JSON Export"</li>
+                  <li>Export your design as JSON with colors and typography</li>
+                  <li>Upload the exported file here</li>
+                </ol>
+              </details>
+              <details style="margin-bottom: 10px;">
+                <summary style="cursor: pointer; font-weight: 500;">Figma</summary>
+                <ol style="margin: 10px 0 0 20px; color: var(--text-light); font-size: 0.9rem;">
+                  <li>Use the "Figma Import" tab for direct integration</li>
+                  <li>Or use plugins like "Design Tokens" to export JSON</li>
+                </ol>
+              </details>
+              <details>
+                <summary style="cursor: pointer; font-weight: 500;">Manual JSON</summary>
+                <p style="margin: 10px 0 0 0; color: var(--text-light); font-size: 0.9rem;">
+                  Create a JSON file following our format. See 
+                  <a href="/examples/design-spec.json" target="_blank">example spec</a>.
+                </p>
+              </details>
             </div>
           </div>
         </div>
@@ -636,7 +719,7 @@
       const checks = Array.from(document.querySelectorAll('input[name="checks"]:checked'))
         .map(cb => cb.value);
       
-      const designSpec = {
+      const designSpec = window.importedDesignSpec || {
         primaryColor: document.getElementById('primaryColor').value,
         secondaryColor: document.getElementById('secondaryColor').value,
         fontFamily: document.getElementById('fontFamily').value,
@@ -826,6 +909,180 @@
 
     // Load history on page load
     loadHistory();
+
+    // Figma Import
+    document.getElementById('importFigmaBtn').addEventListener('click', async () => {
+      const figmaUrl = document.getElementById('figmaUrl').value;
+      const accessToken = document.getElementById('figmaToken').value;
+      const statusDiv = document.getElementById('figmaStatus');
+      const btn = document.getElementById('importFigmaBtn');
+
+      if (!figmaUrl || !accessToken) {
+        statusDiv.style.display = 'block';
+        statusDiv.innerHTML = '<div class="result-item fail"><span class="icon">✗</span><div class="content">Please enter both Figma URL and access token</div></div>';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳</span> Importing...';
+      statusDiv.style.display = 'block';
+      statusDiv.innerHTML = '<div style="color: var(--text-light);">Connecting to Figma API...</div>';
+
+      try {
+        const response = await fetch('/api/figma/parse', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ figmaUrl, accessToken })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || 'Failed to import from Figma');
+        }
+
+        // Apply the design spec to the form
+        applyDesignSpec(data.designSpec);
+        
+        statusDiv.innerHTML = `
+          <div class="result-item pass">
+            <span class="icon">✓</span>
+            <div class="content">
+              <div class="title">Successfully imported from Figma!</div>
+              <div class="message">${data.message}</div>
+            </div>
+          </div>
+        `;
+
+        // Store for use in QA check
+        window.importedDesignSpec = data.designSpec;
+
+      } catch (error) {
+        statusDiv.innerHTML = `
+          <div class="result-item fail">
+            <span class="icon">✗</span>
+            <div class="content">
+              <div class="title">Import failed</div>
+              <div class="message">${escapeHtml(error.message)}</div>
+            </div>
+          </div>
+        `;
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>📥</span> Import from Figma';
+      }
+    });
+
+    // File Upload
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('designFileInput');
+
+    uploadArea.addEventListener('click', () => fileInput.click());
+    
+    uploadArea.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadArea.style.borderColor = 'var(--primary)';
+      uploadArea.style.background = 'rgba(102, 126, 234, 0.05)';
+    });
+
+    uploadArea.addEventListener('dragleave', () => {
+      uploadArea.style.borderColor = 'var(--border)';
+      uploadArea.style.background = 'transparent';
+    });
+
+    uploadArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadArea.style.borderColor = 'var(--border)';
+      uploadArea.style.background = 'transparent';
+      
+      const file = e.dataTransfer.files[0];
+      if (file) handleFileUpload(file);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) handleFileUpload(file);
+    });
+
+    async function handleFileUpload(file) {
+      const statusDiv = document.getElementById('uploadStatus');
+      statusDiv.style.display = 'block';
+      statusDiv.innerHTML = '<div style="color: var(--text-light);">Uploading and parsing...</div>';
+
+      const formData = new FormData();
+      formData.append('designFile', file);
+
+      try {
+        const response = await fetch('/api/upload-design', {
+          method: 'POST',
+          body: formData
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || 'Upload failed');
+        }
+
+        // Apply the design spec
+        applyDesignSpec(data.designSpec);
+        
+        statusDiv.innerHTML = `
+          <div class="result-item pass">
+            <span class="icon">✓</span>
+            <div class="content">
+              <div class="title">File uploaded: ${escapeHtml(data.filename)}</div>
+              <div class="message">Design spec loaded with ${Object.keys(data.designSpec.colors || {}).length} colors and ${Object.keys(data.designSpec.typography || {}).length} typography styles</div>
+            </div>
+          </div>
+        `;
+
+        window.importedDesignSpec = data.designSpec;
+
+      } catch (error) {
+        statusDiv.innerHTML = `
+          <div class="result-item fail">
+            <span class="icon">✗</span>
+            <div class="content">
+              <div class="title">Upload failed</div>
+              <div class="message">${escapeHtml(error.message)}</div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function applyDesignSpec(spec) {
+      // Apply colors
+      if (spec.colors) {
+        const colors = Object.values(spec.colors);
+        if (colors[0]?.hex) document.getElementById('primaryColor').value = colors[0].hex;
+        if (colors[1]?.hex) document.getElementById('secondaryColor').value = colors[1].hex;
+      }
+
+      // Apply typography
+      if (spec.typography) {
+        const heading = spec.typography.heading || spec.typography.h1 || Object.values(spec.typography)[0];
+        const body = spec.typography.body || Object.values(spec.typography)[1];
+        
+        if (heading?.fontFamily) document.getElementById('fontFamily').value = heading.fontFamily;
+        if (heading?.fontSize) document.getElementById('headingFontSize').value = heading.fontSize;
+        if (body?.fontSize) document.getElementById('bodyFontSize').value = body.fontSize;
+      }
+
+      // Apply spacing
+      if (spec.spacing) {
+        if (spec.spacing.containerMaxWidth) {
+          document.getElementById('containerMaxWidth').value = spec.spacing.containerMaxWidth;
+        }
+        if (spec.spacing.baseUnit) {
+          document.getElementById('baseSpacing').value = spec.spacing.baseUnit;
+        }
+      }
+
+      // Switch to design tab to show applied values
+      document.querySelector('[data-tab="design"]').click();
+    }
   </script>
 </body>
 </html>

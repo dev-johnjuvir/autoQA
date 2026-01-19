@@ -4,7 +4,9 @@
 
 ## Features
 
-- **Design Comparison**: Compare colors, typography, and spacing against XD design exports or custom specs
+- **Figma Integration**: Connect directly to Figma API to extract colors, typography, and components
+- **Design File Upload**: Upload JSON design specs exported from XD, Figma, or other tools
+- **Design Comparison**: Compare colors, typography, and spacing against your design specs
 - **Visual Regression Testing**: Screenshot comparison with pixel-level diff detection
 - **Responsive Testing**: Test across mobile, tablet, and desktop viewports
 - **Accessibility Checks**: WCAG compliance checking for images, links, forms, and more
@@ -219,11 +221,25 @@ Get a specific report by ID.
 To export your Adobe XD design for use with AutoQA:
 
 1. Open your design in Adobe XD
-2. Use the "Export for Development" feature
-3. Export as SVG or use design tokens
-4. Convert to the AutoQA JSON format
+2. Use a plugin like "Design Tokens" or "Export Kit"
+3. Export as JSON with colors and typography
+4. Upload the JSON file in AutoQA's "Upload File" tab
 
-Alternatively, use XD plugins like "Design Tokens" to export specs directly.
+## Figma Integration
+
+AutoQA can connect directly to Figma's API:
+
+1. Get your personal access token from [Figma Developers](https://www.figma.com/developers/api#access-tokens)
+2. In AutoQA, go to the "Figma Import" tab
+3. Paste your Figma file URL (e.g., `https://www.figma.com/file/XXXXX/...`)
+4. Enter your access token
+5. Click "Import from Figma"
+
+AutoQA will automatically extract:
+- Color styles
+- Typography styles
+- Component definitions
+- Frame/artboard dimensions
 
 ## Output
 
