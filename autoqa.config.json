@@ -1,0 +1,24 @@
+{
+  "projectName": "my-website-qa",
+  "url": "",
+  "designSpec": "./examples/design-spec.json",
+  "colorTolerance": 10,
+  "fontSizeTolerance": 2,
+  "spacingTolerance": 5,
+  "visualThreshold": 0.1,
+  "saveScreenshots": true,
+  "viewports": [
+    { "name": "mobile", "width": 375, "height": 812 },
+    { "name": "tablet", "width": 768, "height": 1024 },
+    { "name": "desktop", "width": 1440, "height": 900 }
+  ],
+  "checks": [
+    "colors",
+    "typography",
+    "spacing",
+    "responsive",
+    "accessibility",
+    "images",
+    "links"
+  ]
+}
